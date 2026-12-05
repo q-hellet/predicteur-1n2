@@ -39,6 +39,7 @@ from src.data_loader import (
     list_teams,
     load_matches,
     season_matchup_table,
+    team_history,
     team_season_record,
 )
 from src.data_sources import (
@@ -832,6 +833,19 @@ def render_comparison_tab(
                 hide_index=True,
                 width="stretch",
             )
+
+    st.divider()
+    st.markdown("##### Trois derniers matchs")
+    st.caption("Résultats les plus récents, du point de vue de chaque équipe.")
+    left, right = st.columns(2)
+    for column, team in ((left, home_team), (right, away_team)):
+        with column:
+            st.markdown(f"**{team}**")
+            recent = team_history(matches, team, limit=3)
+            if recent.empty:
+                st.info("Aucun match récent dans l'historique chargé.")
+            else:
+                st.dataframe(recent, hide_index=True, width="stretch")
 
     st.divider()
     st.markdown("##### Confrontations directes")
