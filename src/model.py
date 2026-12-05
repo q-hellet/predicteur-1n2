@@ -44,6 +44,7 @@ from .features import (
 
 MODELS_DIR: Final[Path] = PROJECT_ROOT / "models"
 DEFAULT_MODEL_PATH: Final[Path] = MODELS_DIR / "xgb_1n2.joblib"
+ARTIFACTS_PATH: Final[Path] = MODELS_DIR / "artifacts.joblib"
 
 
 # --------------------------------------------------------------------------- #
@@ -599,6 +600,58 @@ class TrainingArtifacts:
     training_frame: pd.DataFrame
     class_shares: Dict[str, float]
     markets: Optional[object] = None
+
+
+def save_training_artifacts(
+    artifacts: TrainingArtifacts, path: Optional[Path] = None
+) -> Path:
+    """Enregistre le modèle entraîné, sans le tableau d'apprentissage.
+
+    Args:
+        artifacts: Sortie de :func:`train_predictor`.
+        path: Destination ; ``models/artifacts.joblib`` par défaut.
+
+    Returns:
+        Le chemin écrit.
+    """
+    import joblib
+
+    target = Path(path) if path is not None else ARTIFACTS_PATH
+    target.parent.mkdir(parents=True, exist_ok=True)
+    slim = TrainingArtifacts(
+        predictor=artifacts.predictor,
+        report=artifacts.report,
+        training_frame=pd.DataFrame(),
+        class_shares=dict(artifacts.class_shares),
+        markets=artifacts.markets,
+    )
+    joblib.dump(slim, target)
+    return target
+
+
+def load_training_artifacts(
+    path: Optional[Path] = None,
+) -> Optional[TrainingArtifacts]:
+    """Recharge un modèle déjà entraîné, s'il est présent sur le disque.
+
+    Args:
+        path: Fichier à lire ; ``models/artifacts.joblib`` par défaut.
+
+    Returns:
+        Les artefacts, ou ``None`` s'ils sont absents ou illisibles.
+    """
+    import joblib
+
+    source = Path(path) if path is not None else ARTIFACTS_PATH
+    if not source.exists():
+        return None
+    try:
+        loaded = joblib.load(source)
+    except Exception:
+        return None
+    if not isinstance(loaded, TrainingArtifacts):
+        return None
+    return loaded
 
 
 def train_predictor(

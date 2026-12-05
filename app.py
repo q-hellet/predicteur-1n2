@@ -65,7 +65,13 @@ from src.markets import (
     pick_headline,
     pick_safer,
 )
-from src.model import ModelConfig, TrainingArtifacts, train_predictor
+from src.model import (
+    ModelConfig,
+    TrainingArtifacts,
+    load_training_artifacts,
+    save_training_artifacts,
+    train_predictor,
+)
 from src.pwa import inject_pwa, render_install_help
 from src.reliability import AdjustedForecast, adjust_probability
 from src.scores import format_score_ranking, predict_scoreline, score_market_hints
@@ -301,7 +307,7 @@ def load_dataset(
     return load_matches(divisions=list(divisions), n_seasons=n_seasons)
 
 
-@st.cache_resource(show_spinner="Entraînement du modèle XGBoost…")
+@st.cache_resource(show_spinner="Chargement du modèle…")
 def train_model(
     divisions: Tuple[str, ...],
     n_seasons: int,
@@ -310,7 +316,11 @@ def train_model(
     n_splits: int,
     cache_token: int,
 ) -> TrainingArtifacts:
-    """Entraîne le modèle et met le résultat en cache.
+    """Charge un modèle déjà entraîné, ou l'entraîne si besoin.
+
+    Sur Streamlit Cloud, réentraîner à chaque démarrage dépasse le quota
+    CPU gratuit. On recharge donc ``models/artifacts.joblib`` tant que
+    l'utilisateur n'a pas demandé un rafraîchissement.
 
     Args:
         divisions: Codes des championnats chargés.
@@ -323,14 +333,21 @@ def train_model(
     Returns:
         Les artefacts d'entraînement (modèle, rapport de validation, données).
     """
+    if cache_token == 0:
+        stored = load_training_artifacts()
+        if stored is not None:
+            return stored
+
     matches, _ = load_dataset(divisions, n_seasons, cache_token)
-    return train_predictor(
+    artifacts = train_predictor(
         matches,
         window=window,
         min_history=min_history,
         config=ModelConfig(),
         n_splits=n_splits,
     )
+    save_training_artifacts(artifacts)
+    return artifacts
 
 
 def refresh_sources(divisions: Tuple[str, ...], n_seasons: int) -> None:
